@@ -23,18 +23,13 @@ Date: 17 November 2026
 # =======================================================
 
 FOLLOW_THRESHOLD = 3000
-
-# TODO: Calibrate this threshold on the actual parking surface. !!!
 PARKING_THRESHOLD = 4600
+GROUND_BLACK_THRESHOLD = 400  #full black = less than 200
 
 FORWARD_SPEED = 80
-TURN_SPEED = 70
 TURN_REVERSE_SPEED = 30
 
 CLEAR_LIMIT = 5
-
-GROUND_BLACK_THRESHOLD = 400  #full black = less than 200
-
 
 # =======================================================
 # INTERNAL STATE
