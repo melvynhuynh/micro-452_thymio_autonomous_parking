@@ -24,11 +24,11 @@ RED2_LO, RED2_HI   = (0, 120, 70),   (10, 255, 255)
 GREEN_LO, GREEN_HI = (35, 50, 70),   (85, 255, 255)
 DOT_LO, DOT_HI     = (145, 80, 70),  (170, 255, 255)
 
-MARKER_D    = 0.0     # marker centre ahead of the wheel axis, m
+MARKER_D = -0.012     # marker centre ahead of the wheel axis, m
 
-MARKER_ANGLE = 0.0        # rad: heading error of the marker on the robot (subtract) #TODO: Add the real value after measuring, currently 0 for testing
-HEIGHT_K = 0.0            # stretch from the marker height (0 = no correction)
-CAM_FLOOR = (0.0, 0.0)    # m: point of the lot straight below the camera
+MARKER_ANGLE = 0.0        # rad: heading error of the marker on the robot (subtract) # measured -0.5 deg, within placement error: kept at 0
+HEIGHT_K = 0.0281            # stretch from the marker height (0 = no correction)
+CAM_FLOOR = (0.249, -0.774)    # m: point of the lot straight below the camera
 
 #CORNERS = [(50, 50), (1250, 50), (1250, 850), (50, 850)]
 
@@ -40,10 +40,16 @@ HIDE_CAMERA = None   # e.g. (5, 12): from 5 s to 12 s after the first image, act
 _first_read = None   # time of the first read_frame() call
 _failed_reads = 0    # camera reads that failed in a row
 
-CAP = cv2.VideoCapture(1, cv2.CAP_DSHOW) if USE_CAMERA else None # 0 = laptop webcam, 1 = usually the USB camera
-if CAP is not None and not CAP.isOpened():
-    print("Camera could not be opened (busy, or wrong number)")
-    CAP = None
+CAP = None
+if USE_CAMERA:
+    for attempt in range(10):      # an idle USB camera needs a few tries to wake up
+        CAP = cv2.VideoCapture(1, cv2.CAP_DSHOW) # 0 = laptop webcam, 1 = usually the USB camera
+        if CAP.isOpened():
+            break
+        time.sleep(0.5)
+    else:
+        print("Camera could not be opened (busy, or wrong number)")
+        CAP = None
 if CAP is not None:
     atexit.register(CAP.release)   # give the camera back to Windows when the program ends
     for _ in range(30):       # about 1 s: let auto-exposure settle

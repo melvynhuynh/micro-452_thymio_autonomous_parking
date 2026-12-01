@@ -28,7 +28,8 @@ KIDNAP_ANGLE = 1.0    # rad (~57 deg): same for the heading
 SPEED_NOISE = 5        # Thymio units: spread of the measured wheel speeds (data/calibration_results.csv)
 SCALE_ERROR = 0.03     # 3 %: spread of THYMIO_TO_MS between calibration runs
 
-Q = np.diag([0.003**2, 0.003**2, 0.05**2])#TODO: Use real noise values after measuring,
+Q = np.diag([1.6e-5, 1.6e-5, 6.9e-4])#Measured noise values: 4 mm, 4 mm, 1.5 deg
+#Q = np.diag([0.003**2, 0.003**2, 0.05**2])# Old simulated noise values, replaced with measured ones
 #Currently: std: 3 mm, 3 mm, 0.05 rad
 
 LOG = False   # True: write every call of update() to data/filter_log_<date_time>.csv
