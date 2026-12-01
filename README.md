@@ -44,7 +44,7 @@ src/
     vision.py            Joshua
     localization.py      Joshua     (the filter, last)
     global_nav.py        Melvyn
-    visualization.py     Melvyn     (to confirm)
+    visualization.py     Melvyn
     motion.py            Antoine
     robot.py             Antoine    (link with the Thymio)
     local_nav.py         Laurent
@@ -58,8 +58,6 @@ print/                   what we print, always at 100 % (each sheet has a 10 cm 
     target_A4.pdf        the red target
     marker_A4.pdf        markers for the top of the Thymio
 ```
-
-`main.py` is Antoine's *(to confirm)*. `common.py`, `stubs.py` and this README belong to all four and only change when we agree.
 
 The notebook holds the explanations, the measurements and the plots. The code stays in `src/`; the notebook and `main.py` import it the same way:
 
@@ -77,6 +75,10 @@ pip install -r requirements.txt
 
 ```bash
 python main.py
+```
+
+```bash
+jupyter notebook report.ipynb
 ```
 
 It prints three lines with the example pose, goal and path. Then open your own file in `src/`: each function says what it receives, what it must give back, and has a `TODO` with your name.
