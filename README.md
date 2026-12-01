@@ -76,6 +76,7 @@ pip install -r requirements.txt
 ```bash
 python main.py
 ```
+And for the notebook:
 
 ```bash
 jupyter notebook report.ipynb
