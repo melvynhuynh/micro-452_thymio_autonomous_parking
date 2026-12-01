@@ -24,12 +24,22 @@ Date: 17 November 2026
 
 FOLLOW_THRESHOLD = 3000
 PARKING_THRESHOLD = 4600
-GROUND_BLACK_THRESHOLD = 400  #full black = less than 200
+GROUND_BLACK_THRESHOLD = 400
 
-FORWARD_SPEED = 80
-TURN_REVERSE_SPEED = 30
+FORWARD_SPEED = 120
+
+# Minimum and maximum rotation intensity
+MIN_TURN_FORWARD_SPEED = 120
+MAX_TURN_FORWARD_SPEED = 20
+
+# Forward wheel speed during avoidance
+MIN_TURN_REVERSE_SPEED = 0
+MAX_TURN_REVERSE_SPEED = 100
 
 CLEAR_LIMIT = 5
+
+# Sensor value at which avoidance reaches maximum intensity
+MAX_OBSTACLE_VALUE = 5000
 
 # =======================================================
 # INTERNAL STATE
@@ -38,7 +48,6 @@ CLEAR_LIMIT = 5
 _avoiding = False
 _clear_count = 0
 _direction = "right"
-
 
 # =======================================================
 # HELPER FUNCTIONS
@@ -51,16 +60,16 @@ def obstacle_detected(prox, threshold):
     return any(sensors), sensors
 
 
+SENSOR_OFFSET = 100  # To be calibrated
+
+
 def choose_direction(prox, threshold):
     """Choose the direction with the least detected obstacle."""
 
-    left_strength = sum(
-        max(0, value - threshold) for value in prox[0:2]
-    )
+    left_strength = sum(prox[:3])
+    right_strength = sum(prox[2:5])
 
-    right_strength = sum(
-        max(0, value - threshold) for value in prox[3:5]
-    )
+    right_strength -= SENSOR_OFFSET
 
     if left_strength > right_strength:
         return "right"
@@ -70,14 +79,39 @@ def choose_direction(prox, threshold):
         return "right"
 
 
-def motor_command(direction):
-    """Return motor speeds according to the desired direction."""
+def obstacle_strength(prox, threshold):
+    """
+    Estimate obstacle intensity from the strongest front sensor.
+    Returns a value between 0 and 1.
+    """
+
+    max_value = max(prox[:5])
+
+    strength = (max_value - threshold) / (MAX_OBSTACLE_VALUE - threshold)
+
+    return max(0.0, min(1.0, strength))
+
+
+def motor_command(direction, strength):
+    """
+    Adapt steering intensity according to obstacle proximity.
+    """
+
+    forward_speed = int(
+        MIN_TURN_FORWARD_SPEED
+        - strength * (MIN_TURN_FORWARD_SPEED - MAX_TURN_FORWARD_SPEED)
+    )
+
+    reverse_speed = int(
+        MIN_TURN_REVERSE_SPEED
+        + strength * (MAX_TURN_REVERSE_SPEED - MIN_TURN_REVERSE_SPEED)
+    )
 
     if direction == "right":
-        return FORWARD_SPEED, -TURN_REVERSE_SPEED
+        return forward_speed, -reverse_speed
 
     elif direction == "left":
-        return -TURN_REVERSE_SPEED, FORWARD_SPEED
+        return -reverse_speed, forward_speed
 
     return FORWARD_SPEED, FORWARD_SPEED
 
@@ -122,8 +156,6 @@ def avoid(prox, ground, threshold):
 
         if obstacle:
             _clear_count = 0
-            _direction = choose_direction(prox, threshold)
-
         else:
             _clear_count += 1
 
@@ -134,8 +166,10 @@ def avoid(prox, ground, threshold):
             _clear_count = 0
             return None
 
-        # 5. Override motor commands
-        return motor_command(_direction)
+        # 5. Adapt motor commands to obstacle intensity
+        strength = obstacle_strength(prox, threshold)
+
+        return motor_command(_direction, strength)
 
     return None
 
@@ -150,6 +184,7 @@ def reset():
     _direction = "right"
 
 
+
 # =======================================================
 # TEST MODULE
 # =======================================================
@@ -158,9 +193,8 @@ from tdmclient import ClientAsync
 
 
 if __name__ == "__main__":
-
     # Select the threshold to test here.
-    TEST_THRESHOLD = PARKING_THRESHOLD
+    TEST_THRESHOLD = FOLLOW_THRESHOLD
 
     with ClientAsync() as client:
 
@@ -182,22 +216,27 @@ if __name__ == "__main__":
                 reset()
 
                 try:
+                    
                     while True:
 
                         prox = list(node.v.prox.horizontal)
                         ground = list(node.v.prox.ground.delta)
 
-                        # Simulate global navigation commanding forward.
                         left, right = FORWARD_SPEED, FORWARD_SPEED
 
-                        # Local navigation override
                         override = avoid(prox, ground, TEST_THRESHOLD)
 
                         if override is not None:
                             left, right = override
                             state = "LOCAL NAV OVERRIDE"
+
+                            direction = _direction
+                            strength = obstacle_strength(prox, TEST_THRESHOLD)
+
                         else:
                             state = "GLOBAL NAV"
+                            direction = "-"
+                            strength = 0
 
                         node.v.motor.left.target = left
                         node.v.motor.right.target = right
@@ -205,12 +244,14 @@ if __name__ == "__main__":
 
                         print(
                             f"{state} | "
+                            f"Direction: {direction} | "
+                            f"Strength: {strength:.2f} | "
                             f"Prox: {prox[:5]} | "
-                            f"Motors: ({left}, {right}) | "
-                            f"Threshold: {TEST_THRESHOLD}"
+                            f"Motors: ({left}, {right})"
                         )
 
                         await client.sleep(0.1)
+
 
                 finally:
                     node.v.motor.left.target = 0
