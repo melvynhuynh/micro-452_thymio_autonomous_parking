@@ -25,7 +25,7 @@ How we work: each of us owns one file and writes a few functions in it. The name
 - **Black band, 2 cm wide,** around the lot: the Thymio must never cross it. Its inside edge is the edge of the lot.
 - **Cars** are black 3D boxes: black so the camera sees them, 3D so the Thymio's sensors see them. 15 × 15 cm, 6 cm high: smaller than a cell to leave room to turn. Pattern to print, cut and fold: `print/car_box_A3.pdf`, one A3 sheet per car.
 - **Target** is a red square of paper, 10 × 10 cm: `print/target_A4.pdf`.
-- **Thymio** carries a marker on its top: a coloured rectangle, long side along the driving direction, with a small dot of another colour at the **front** end. The rectangle gives the position, the dot gives the heading. The two colours must be none of black (cars, border), red (target), blue (lines) or white (paper). Green rectangle 7 × 5 cm, magenta dot 2 cm wide at the front, as in Joshua's test images; its centre right above the wheel axis. Six to cut out in `print/marker_A4.pdf`.
+- **Thymio** carries a marker on its top: a coloured rectangle, long side along the driving direction, with a small dot of another colour at the **front** end. The rectangle gives the position, the dot gives the heading. The two colours must be none of black (cars, border), red (target), blue (lines) or white (paper). Green rectangle 8 × 3 cm, its centre right above the wheel axis; magenta dot 3 cm wide, apart from it, 3 mm in front of its front edge (it overhangs the Thymio's nose by about 2 cm). Six to cut out in `print/marker_A4.pdf`.
 - **Added obstacle** must not be black, so that the camera does not take it for a car and only the sensors detect it.
 - Bottom row is always free. Any free cell can be driven through, aisle or empty bay.
 
@@ -44,7 +44,7 @@ src/
     vision.py            Joshua
     localization.py      Joshua     (the filter, last)
     global_nav.py        Melvyn
-    visualization.py     Melvyn     (to confirm)
+    visualization.py     Melvyn
     motion.py            Antoine
     robot.py             Antoine    (link with the Thymio)
     local_nav.py         Laurent
@@ -58,8 +58,6 @@ print/                   what we print, always at 100 % (each sheet has a 10 cm 
     target_A4.pdf        the red target
     marker_A4.pdf        markers for the top of the Thymio
 ```
-
-`main.py` is Antoine's *(to confirm)*. `common.py`, `stubs.py` and this README belong to all four and only change when we agree.
 
 The notebook holds the explanations, the measurements and the plots. The code stays in `src/`; the notebook and `main.py` import it the same way:
 
@@ -77,6 +75,11 @@ pip install -r requirements.txt
 
 ```bash
 python main.py
+```
+And for the notebook:
+
+```bash
+jupyter notebook report.ipynb
 ```
 
 It prints three lines with the example pose, goal and path. Then open your own file in `src/`: each function says what it receives, what it must give back, and has a `TODO` with your name.

@@ -4,6 +4,7 @@
     test_map_A0.pdf      the lot with the shared example printed on it
                          (cars, Thymio, target): to test vision without boxes
     car_box_A3.pdf       pattern of one car box, to cut, fold and glue
+    car_top_A4.pdf       two flat black car tops, 15 × 13 cm
     target_A4.pdf        the red target
     marker_A4.pdf        six markers to stick on the Thymio
     calibration_straight_A4.pdf   ruler to measure THYMIO_TO_MS
@@ -42,12 +43,14 @@ LINE = 1.5                          # width of the blue grid lines
 # Same sizes as Joshua's tools/make_test_lot.py
 CAR = 150                           # side of a car box, seen from above
 TARGET = 100                        # side of the red square
-MARKER_L, MARKER_W = 70, 50         # marker, long side along the heading
-DOT_D, DOT_R = 25, 10               # dot: centre ahead of the marker centre, radius
+MARKER_L, MARKER_W = 80, 30         # marker, long side along the heading
+DOT_R = 15                          # dot radius; the dot sits apart, in front
+DOT_D = MARKER_L / 2 + 3 + DOT_R    # dot centre ahead of the marker centre (3 mm gap)
 THYMIO_R, THYMIO_BACK = 55, 57      # round front radius, flat back behind the axis
 
 CAR_H = 60                          # height of a car box
 TAB = 15                            # width of the glue tabs
+CAR_TOP_W, CAR_TOP_H = 150, 130     # flat black car top, two per A4 sheet
 
 BLACK = (0, 0, 0)
 BLUE = (0.25, 0.50, 0.95)           # light enough not to look black to vision
@@ -248,6 +251,29 @@ def car_box():
     save(fig, "car_box_A3.pdf", "Thymio parking car box, A3")
 
 
+def car_tops():
+    """Two flat black car tops, 15 × 13 cm, stacked on one A4 sheet."""
+    fig, ax = new_sheet(A4)
+    w, h, gap = CAR_TOP_W, CAR_TOP_H, 10
+    x0 = (A4[0] - w) / 2
+    y0 = (A4[1] - 2 * h - gap) / 2
+    for y in (y0, y0 + h + gap):
+        box(ax, x0, y, w, h, BLACK)
+
+    # vertical 10 cm bar in the left margin (no room for one below)
+    bx, by = x0 / 2, A4[1] / 2 - 50
+    box(ax, bx - 1, by, 2, 100, GREY)
+    for tick in range(0, 101, 10):
+        box(ax, bx - 4, by + tick - 0.4, 8, 0.8, GREY)
+    ax.text(bx - 8, by + 50, "this bar must measure 10 cm", color=GREY,
+            fontsize=7, rotation=90, ha="center", va="center")
+    ax.text(A4[0] - x0 / 2, A4[1] / 2,
+            f"Car tops: {w / 10:.0f} × {h / 10:.0f} cm (two copies). "
+            "Print at 100 %, cut along the black edge.",
+            color=GREY, fontsize=7, rotation=90, ha="center", va="center")
+    save(fig, "car_top_A4.pdf", "Thymio parking car tops, A4")
+
+
 def target():
     fig, ax = new_sheet(A4)
     cx, cy = A4[0] / 2, A4[1] / 2 + 20
@@ -261,28 +287,27 @@ def target():
 
 
 def markers():
-    """Six markers, long side horizontal, front to the right."""
+    """Six markers, long side vertical, front (the dot) at the top."""
     fig, ax = new_sheet(A4)
     for i in range(6):
-        x = A4[0] / 4 * (1 + 2 * (i % 2))           # two columns
-        y = 240 - (i // 2) * 65                     # three rows
-        draw_marker(ax, (x, y, 0))
-        ax.text(x + MARKER_L / 2 + 4, y, "front", color=GREY, fontsize=8,
-                ha="left", va="center")
-        # grey ticks above and below the centre: put them above the wheel axis
+        x = A4[0] / 4 * (1 + i % 3)                 # three columns
+        y = 190 - (i // 3) * 120                    # two rows
+        draw_marker(ax, (x, y, math.pi / 2))
+        # grey ticks left and right of the centre: put them above the wheel axis
         for side in (1, -1):
-            box(ax, x - 0.4, y + side * (MARKER_W / 2 + 3) - 3, 0.8, 6, GREY)
-    ax.text(A4[0] / 2, 280,
-            f"Thymio marker: {MARKER_L / 10:.0f} × {MARKER_W / 10:.0f} cm "
-            "(six copies). Cut along the green edge.",
-            color=(0.4, 0.4, 0.4), fontsize=10, ha="center", va="bottom")
-    ax.text(A4[0] / 2, 68,
-            "Stick it flat on top of the Thymio, centred left-right,\n"
-            "long side along the driving direction, magenta dot at the front,\n"
-            "and its centre (the grey ticks) right above the wheel axis.",
-            color=(0.4, 0.4, 0.4), fontsize=10, ha="center", va="top",
+            box(ax, x + side * (MARKER_W / 2 + 6) - 3, y - 0.4, 6, 0.8, GREY)
+    ax.text(A4[0] / 2, 288,
+            f"Thymio marker: green {MARKER_L / 10:.0f} × {MARKER_W / 10:.0f} cm "
+            f"+ magenta dot {2 * DOT_R / 10:.0f} cm (six copies). "
+            "Cut along the coloured edges.",
+            color=(0.4, 0.4, 0.4), fontsize=9, ha="center", va="center")
+    ax.text(A4[0] / 2, 278,
+            "Stick both flat on top of the Thymio, centred left-right, rectangle "
+            "along the driving direction,\nits centre (the grey ticks) right "
+            "above the wheel axis, dot 3 mm in front of it as printed.",
+            color=(0.4, 0.4, 0.4), fontsize=7, ha="center", va="center",
             linespacing=1.4)
-    scale_bar(ax, A4[0] / 2 - 50, 25)
+    scale_bar(ax, A4[0] / 2 - 50, 12)
     save(fig, "marker_A4.pdf", "Thymio parking marker, A4")
 
 
@@ -391,6 +416,7 @@ if __name__ == "__main__":
     parking_lot()
     test_map()
     car_box()
+    car_tops()
     target()
     markers()
     straight_sheet()
