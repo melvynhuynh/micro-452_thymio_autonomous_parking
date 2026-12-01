@@ -13,6 +13,18 @@ README (start at (0.10, 0.10), facing +x).
 | `calibration_straight_*.csv` | Straight runs at 100, 100, 150, 200 units: asked and measured wheel speeds every 0.1 s. Give `THYMIO_TO_MS` = 0.000299 |
 | `calibration_spin_*.csv` | Spins at 100 and 150 units. Give `WHEEL_BASE` = 0.0964 m |
 
+## Camera noise, `tests/camera_noise.py`
+
+The robot stands still at 10 known poses (4 corner cells and cell (2, 2),
+facing 0 and 90 degrees); 100 camera poses at each. One line per frame: true
+pose and camera pose. `python -m tests.camera_noise analyse <file>` gives the
+bias, the jitter and Q.
+
+| File | Setup | Result |
+|---|---|---|
+| `camera_noise_20261124_180851.csv` | First trial: markers only placed on the Thymio, not taped | Jitter about 1 mm and 0.3 deg, but bias up to 4 cm and 6.6 deg: marker 28 mm behind the wheel axis, turned by -5 deg, and a 3 % stretch from the marker height. Not used for Q |
+| `camera_noise_20261201_173954.csv` | Final recording, with no correction in `vision.py` yet. Marker moved so that its centre is on the wheel line. Each line also has the corners used, in pixels: they all moved by 14 px together after the second pose, then stayed there | Jitter under 1 mm and about 0.6 deg, bias up to 4.2 cm and 2.8 deg. Gives `MARKER_D` = -0.012, `HEIGHT_K` = 0.0281, `CAM_FLOOR` = (0.249, -0.774); `MARKER_ANGLE` kept at 0. Error left: 2.9 mm (x), 3.1 mm (y). `Q` is not the printed one, which still holds the bias: 4.0 mm in x and y (fit on 4 cells, tested on the fifth, for each cell in turn) and 1.5 deg. No recording was made after the correction |
+
 ## Simulations (no robot)
 
 | File | What |
