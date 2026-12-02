@@ -183,7 +183,7 @@ def find_grid(top):
                 grid[row, col] = 1
     return grid
 
-def find_marker(top):
+#def find_marker(top): temporary fix
     """Function to find the marker on top of the robot 
     Returns two points, (centre,front) in metres, the markers center 
     and the circle marker at the fronts center
@@ -208,6 +208,31 @@ def find_marker(top):
         return None
 
     return (px_to_m(*centre_marker),px_to_m(*centre_circle))
+
+DOT_MAX_DIST = 0.08   # m : le dot est au plus à cette distance du centre du rectangle vert
+
+def find_marker(top):
+    hsv = cv2.cvtColor(top, cv2.COLOR_BGR2HSV)
+
+    mask_green = clean(cv2.inRange(hsv, np.array(GREEN_LO), np.array(GREEN_HI)))
+    mask_magenta = cv2.inRange(hsv, np.array(DOT_LO), np.array(DOT_HI))
+
+    centre_marker = largest_blob_centre(mask_green)
+    if centre_marker is None:
+        return None
+
+    # Ne garder que le magenta autour du rectangle vert (exclut le papier du goal)
+    near = np.zeros_like(mask_magenta)
+    cv2.circle(near,
+               (int(centre_marker[0]), int(centre_marker[1])),
+               int(DOT_MAX_DIST * PX_PER_M), 255, -1)
+    mask_magenta = cv2.bitwise_and(mask_magenta, near)
+
+    centre_circle = largest_blob_centre(mask_magenta)
+    if centre_circle is None:
+        return None
+
+    return (px_to_m(*centre_marker), px_to_m(*centre_circle))
 
 def find_robot(top):
     """ Finds the robot in the lot
