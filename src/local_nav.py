@@ -28,15 +28,16 @@ GROUND_BLACK_THRESHOLD = 400
 
 FORWARD_SPEED = 120
 
-# Minimum and maximum rotation intensity
-MIN_TURN_FORWARD_SPEED = 120
-MAX_TURN_FORWARD_SPEED = 20
-
-# Forward wheel speed during avoidance
-MIN_TURN_REVERSE_SPEED = 0
-MAX_TURN_REVERSE_SPEED = 100
-
 CLEAR_LIMIT = 5
+
+
+# Roue extérieure = celle qui avance, du côté opposé au virage
+# Roue intérieure = celle du côté vers lequel on tourne
+OUTER_FAR,  OUTER_NEAR  = 120, 80    # strength = 0 -> 1
+INNER_FAR,  INNER_NEAR  = 100, -80   # 120/100 ≈ tout droit ; 80/-80 = pivot
+
+# > 1 : reste plus longtemps proche du tout droit, puis tourne vite
+STRENGTH_EXPONENT = 0.9
 
 # Sensor value at which avoidance reaches maximum intensity
 MAX_OBSTACLE_VALUE = 5000
@@ -85,10 +86,8 @@ def obstacle_strength(prox, threshold):
     Returns a value between 0 and 1.
     """
 
-    max_value = max(prox[:5])
-
-    strength = (max_value - threshold) / (MAX_OBSTACLE_VALUE - threshold)
-
+    span = max(1, MAX_OBSTACLE_VALUE - threshold)
+    strength = (max(prox[:5]) - threshold) / span
     return max(0.0, min(1.0, strength))
 
 
@@ -97,22 +96,15 @@ def motor_command(direction, strength):
     Adapt steering intensity according to obstacle proximity.
     """
 
-    forward_speed = int(
-        MIN_TURN_FORWARD_SPEED
-        - strength * (MIN_TURN_FORWARD_SPEED - MAX_TURN_FORWARD_SPEED)
-    )
+    s = strength ** STRENGTH_EXPONENT
 
-    reverse_speed = int(
-        MIN_TURN_REVERSE_SPEED
-        + strength * (MAX_TURN_REVERSE_SPEED - MIN_TURN_REVERSE_SPEED)
-    )
+    outer = int(OUTER_FAR + s * (OUTER_NEAR - OUTER_FAR))
+    inner = int(INNER_FAR + s * (INNER_NEAR - INNER_FAR))
 
     if direction == "right":
-        return forward_speed, -reverse_speed
-
+        return outer, inner        # roue gauche extérieure
     elif direction == "left":
-        return -reverse_speed, forward_speed
-
+        return inner, outer
     return FORWARD_SPEED, FORWARD_SPEED
 
 
@@ -189,11 +181,11 @@ def reset():
 # TEST MODULE
 # =======================================================
 
-from tdmclient import ClientAsync
-
-
 if __name__ == "__main__":
-    # Select the threshold to test here.
+
+    from tdmclient import ClientAsync
+    
+    # Select the threshold to test here.    
     TEST_THRESHOLD = FOLLOW_THRESHOLD
 
     with ClientAsync() as client:
