@@ -15,7 +15,7 @@ Outputs:
     (0, 0)            Black border detected.
 
 Author: Laurent Duret
-Date: 17 November 2026
+Date: 30 November 2026
 """
 
 # =======================================================
@@ -64,7 +64,7 @@ def obstacle_detected(prox, threshold):
 SENSOR_OFFSET = 100  # To be calibrated
 
 
-def choose_direction(prox, threshold):
+def choose_direction(prox):
     """Choose the direction with the least detected obstacle."""
 
     left_strength = sum(prox[:3])
@@ -141,7 +141,7 @@ def avoid(prox, ground, threshold):
     if not _avoiding and obstacle:
         _avoiding = True
         _clear_count = 0
-        _direction = choose_direction(prox, threshold)
+        _direction = choose_direction(prox)
 
     # 4. Update avoidance state
     if _avoiding:
@@ -184,7 +184,7 @@ def reset():
 if __name__ == "__main__":
 
     from tdmclient import ClientAsync
-    
+
     # Select the threshold to test here.    
     TEST_THRESHOLD = FOLLOW_THRESHOLD
 
