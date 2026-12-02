@@ -40,20 +40,20 @@ HIDE_CAMERA = None   # e.g. (5, 12): from 5 s to 12 s after the first image, act
 _first_read = None   # time of the first read_frame() call
 _failed_reads = 0    # camera reads that failed in a row
 
-CAP = None
-if USE_CAMERA:
+CAP = None   # the camera, opened at the first read_frame()
+
+
+def _open_camera():
+    """Open the USB camera. Gives back the camera, or None if it cannot be opened."""
     for attempt in range(10):      # an idle USB camera needs a few tries to wake up
-        CAP = cv2.VideoCapture(1, cv2.CAP_DSHOW) # 0 = laptop webcam, 1 = usually the USB camera
-        if CAP.isOpened():
-            break
+        cap = cv2.VideoCapture(1, cv2.CAP_DSHOW)   # 0 = laptop webcam, 1 = usually the USB camera
+        if cap.isOpened():
+            atexit.register(cap.release)   # give the camera back to Windows when the program ends
+            for _ in range(30):            # about 1 s: let auto-exposure settle
+                cap.read()
+            return cap
         time.sleep(0.5)
-    else:
-        print("Camera could not be opened (busy, or wrong number)")
-        CAP = None
-if CAP is not None:
-    atexit.register(CAP.release)   # give the camera back to Windows when the program ends
-    for _ in range(30):       # about 1 s: let auto-exposure settle
-        CAP.read()
+    return None
 
 def detect_corners(frame):
     """Detect the inner corners of the black border in the camera image.
@@ -233,9 +233,11 @@ def read_frame():
     Gives back the image (as OpenCV reads it), or None if the camera gives
     nothing.
     """
-    global _failed_reads, _first_read
+    global _failed_reads, _first_read, CAP
     if not USE_CAMERA:
         return cv2.imread("data/captured_image3.png")
+    if CAP is None:
+        CAP = _open_camera()
     if CAP is None:
         raise SystemExit("No camera: camera 1 could not be opened (busy, or wrong number)")
     ok, frame = CAP.read()          # still read while hidden: no old images pile up
