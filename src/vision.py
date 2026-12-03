@@ -19,7 +19,7 @@ LOT_H_PX = int(round(common.ROWS * common.CELL * PX_PER_M))
 CELL_PX = int(round(common.CELL * PX_PER_M))
 CAR_THRESHOLD = 0.1
 BLACK_V_MAX=90  #Threshold for black boxes, 30-90 maybe depends on lighting
-RED1_LO, RED1_HI   = (172, 120, 70), (180, 255, 255)
+RED1_LO, RED1_HI   = (165, 120, 70), (180, 255, 255)
 RED2_LO, RED2_HI   = (0, 120, 70),   (10, 255, 255)
 GREEN_LO, GREEN_HI = (35, 50, 70),   (85, 255, 255)
 DOT_LO, DOT_HI     = (145, 80, 70),  (170, 255, 255)
@@ -40,20 +40,20 @@ HIDE_CAMERA = None   # e.g. (5, 12): from 5 s to 12 s after the first image, act
 _first_read = None   # time of the first read_frame() call
 _failed_reads = 0    # camera reads that failed in a row
 
-CAP = None
-if USE_CAMERA:
+CAP = None   # the camera, opened at the first read_frame()
+
+
+def _open_camera():
+    """Open the USB camera. Gives back the camera, or None if it cannot be opened."""
     for attempt in range(10):      # an idle USB camera needs a few tries to wake up
-        CAP = cv2.VideoCapture(1, cv2.CAP_DSHOW) # 0 = laptop webcam, 1 = usually the USB camera
-        if CAP.isOpened():
-            break
+        cap = cv2.VideoCapture(1, cv2.CAP_DSHOW)   # 0 = laptop webcam, 1 = usually the USB camera
+        if cap.isOpened():
+            atexit.register(cap.release)   # give the camera back to Windows when the program ends
+            for _ in range(30):            # about 1 s: let auto-exposure settle
+                cap.read()
+            return cap
         time.sleep(0.5)
-    else:
-        print("Camera could not be opened (busy, or wrong number)")
-        CAP = None
-if CAP is not None:
-    atexit.register(CAP.release)   # give the camera back to Windows when the program ends
-    for _ in range(30):       # about 1 s: let auto-exposure settle
-        CAP.read()
+    return None
 
 def detect_corners(frame):
     """Detect the inner corners of the black border in the camera image.
@@ -156,8 +156,8 @@ def find_goal(top):
 
     mask = cv2.bitwise_or(mask1, mask2)
     mask=clean(mask)
-    centre = largest_blob_centre(mask)
-    if centre is None:
+    centre = largest_blob_centre(mask, min_area=2000)   # target ~8500 px, magenta dot ~300 px 
+    if centre is None:                                  # otherwise the magenta dot is taken as target when the red paper is not visible.
         return None
     
     return px_to_m(*centre)
@@ -183,34 +183,13 @@ def find_grid(top):
                 grid[row, col] = 1
     return grid
 
-#def find_marker(top): #TEMP FIX
-    """Function to find the marker on top of the robot 
-    Returns two points, (centre,front) in metres, the markers center 
-    and the circle marker at the fronts center
-    """
-    #Test version of the function, real version depends on the marker we choose to use
-    #Green rectangle as marker and magenta circle as front marker
-    hsv = cv2.cvtColor(top, cv2.COLOR_BGR2HSV)
-
-    lower_green = np.array(GREEN_LO) 
-    upper_green = np.array(GREEN_HI)
-    lower_magenta = np.array(DOT_LO)
-    upper_magenta = np.array(DOT_HI)
-    mask_green=cv2.inRange(hsv, lower_green, upper_green)
-    mask_green=clean(mask_green)
-    mask_magenta=cv2.inRange(hsv, lower_magenta, upper_magenta)
-    #Maybe clean the magenta mask too, but it is small and might be removed by cleaning
-
-    centre_marker=largest_blob_centre(mask_green)
-    centre_circle=largest_blob_centre(mask_magenta)
-
-    if centre_marker is None or centre_circle is None:
-        return None
-
-    return (px_to_m(*centre_marker),px_to_m(*centre_circle))
-DOT_MAX_DIST = 0.08   # m : le dot est au plus à cette distance du centre du rectangle vert
+DOT_MAX_DIST = 0.08   # m: the dot is at most this far from the green centre
 
 def find_marker(top):
+    """Find the marker on top of the robot.
+    Gives back (centre of the green rectangle, centre of the magenta dot)
+    in metres, or None. The dot is only looked for near the green centre."""
+    
     hsv = cv2.cvtColor(top, cv2.COLOR_BGR2HSV)
 
     mask_green = clean(cv2.inRange(hsv, np.array(GREEN_LO), np.array(GREEN_HI)))
@@ -220,7 +199,7 @@ def find_marker(top):
     if centre_marker is None:
         return None
 
-    # Ne garder que le magenta autour du rectangle vert (exclut le papier du goal)
+    # Keep only the magenta near the green rectangle (leaves out the red target
     near = np.zeros_like(mask_magenta)
     cv2.circle(near,
                (int(centre_marker[0]), int(centre_marker[1])),
@@ -257,9 +236,11 @@ def read_frame():
     Gives back the image (as OpenCV reads it), or None if the camera gives
     nothing.
     """
-    global _failed_reads, _first_read
+    global _failed_reads, _first_read, CAP
     if not USE_CAMERA:
         return cv2.imread("data/captured_image3.png")
+    if CAP is None:
+        CAP = _open_camera()
     if CAP is None:
         raise SystemExit("No camera: camera 1 could not be opened (busy, or wrong number)")
     ok, frame = CAP.read()          # still read while hidden: no old images pile up
@@ -327,7 +308,7 @@ def to_pixels(x, y):
     return int(round(u)), int(round(v))
 
 if __name__ == "__main__":
-    frame = cv2.imread("data/captured_image3.png")
+    frame = cv2.imread("data/real_lot_full2.png")
     corners = detect_corners(frame)
     if corners is None:
         print("Corners not found")
