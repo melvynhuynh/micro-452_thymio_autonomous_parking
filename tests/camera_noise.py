@@ -1,10 +1,10 @@
-"""Measure the camera noise (Q of the filter). Owner: Joshua.
+"""Measure the camera noise (R of the filter). Owner: Joshua.
 
 The robot stands still at known spots; at each, read many camera poses
 and compare them with the true pose.
 
     python -m tests.camera_noise                  record
-    python -m tests.camera_noise analyse <file>   print bias, jitter and Q
+    python -m tests.camera_noise analyse <file>   print bias, jitter and R
 """
 
 import csv
@@ -169,12 +169,12 @@ def record():                                          # part C
     print(f"Next: python -m tests.camera_noise analyse {name}")
 
 def analyse(filename):                                 # part D
-    """Print the bias and jitter of the camera at each pose, then Q for the filter.
+    """Print the bias and jitter of the camera at each pose, then R for the filter.
 
     Error of one frame = camera pose - true pose.
     bias   = mean error at one pose (always off the same way)
     jitter = std of the error at one pose (jumping around)
-    Q      = mean of error² over all frames: holds both bias and jitter.
+    R      = mean of error² over all frames: holds both bias and jitter.
     """
     errors = {}   # label -> list of (ex, ey, et), only frames where the robot was found
     total = {}    # label -> number of frames recorded
@@ -207,10 +207,10 @@ def analyse(filename):                                 # part D
               f"{bias[0]*1000:7.1f} {bias[1]*1000:6.1f} {np.degrees(bias[2]):6.2f}   "
               f"{jitter[0]*1000:8.1f} {jitter[1]*1000:6.1f} {np.degrees(jitter[2]):6.2f}")
 
-    # all frames together -> Q
+    # all frames together -> R
     all_errors = [err for label in errors for err in errors[label]]
     if not all_errors:
-        print("\nRobot never found: no Q")
+        print("\nRobot never found: no R")
         return
     E = np.array(all_errors)
     q = (E ** 2).mean(axis=0)             # sigma_x², sigma_y², sigma_theta²
@@ -218,7 +218,7 @@ def analyse(filename):                                 # part D
     print(f"\nTypical camera error: {std[0]*1000:.1f} mm, {std[1]*1000:.1f} mm, "
           f"{np.degrees(std[2]):.2f} deg")
     print("Paste in src/localization.py:")
-    print(f"Q = np.diag([{q[0]:.2e}, {q[1]:.2e}, {q[2]:.2e}])")
+    print(f"R = np.diag([{q[0]:.2e}, {q[1]:.2e}, {q[2]:.2e}])")
 
     # --- What in the bias comes from the marker and the marker height --------
     # Mean error at a pose = marker offset, turning with the robot (f ahead,
