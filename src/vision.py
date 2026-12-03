@@ -19,7 +19,7 @@ LOT_H_PX = int(round(common.ROWS * common.CELL * PX_PER_M))
 CELL_PX = int(round(common.CELL * PX_PER_M))
 CAR_THRESHOLD = 0.1
 BLACK_V_MAX=90  #Threshold for black boxes, 30-90 maybe depends on lighting
-RED1_LO, RED1_HI   = (172, 120, 70), (180, 255, 255)
+RED1_LO, RED1_HI   = (165, 120, 70), (180, 255, 255)
 RED2_LO, RED2_HI   = (0, 120, 70),   (10, 255, 255)
 GREEN_LO, GREEN_HI = (35, 50, 70),   (85, 255, 255)
 DOT_LO, DOT_HI     = (145, 80, 70),  (170, 255, 255)
@@ -156,8 +156,8 @@ def find_goal(top):
 
     mask = cv2.bitwise_or(mask1, mask2)
     mask=clean(mask)
-    centre = largest_blob_centre(mask)
-    if centre is None:
+    centre = largest_blob_centre(mask, min_area=2000)   # target ~8500 px, magenta dot ~300 px 
+    if centre is None:                                  # otherwise the magenta dot is taken as target when the red paper is not visible.
         return None
     
     return px_to_m(*centre)
@@ -305,7 +305,7 @@ def to_pixels(x, y):
     return int(round(u)), int(round(v))
 
 if __name__ == "__main__":
-    frame = cv2.imread("data/captured_image3.png")
+    frame = cv2.imread("data/real_lot_full2.png")
     corners = detect_corners(frame)
     if corners is None:
         print("Corners not found")
