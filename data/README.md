@@ -64,3 +64,24 @@ pose and the front sensors every 0.1 s (only their maximum before 18 Nov
 Run labels since 18 Nov: `R`/`L` = box on the right/left, then the distance
 from the robot's line to the box face in cm, then how far ahead the box is,
 in cm.
+
+## Filter on the robot (3 Dec), `main.py` with the filter log on
+
+Real runs on the lot with the camera: `LOG = True` in `localization.py` and
+`HIDE_CAMERA = (5, 12)` in `vision.py`, so the camera pose is dropped from 5 s
+to 12 s and the filter uses the wheels only. Later the robot is picked up and
+put down somewhere else (kidnapping). One line per call of `update()`, about
+every 0.1 s: event (`correct`, `predict`, `kidnap`), camera pose, estimate,
+its standard deviations, camera minus prediction and its expected size, wheel
+speeds. The "expected" error is the filter's own standard deviation.
+
+| File | Kidnapping | Result |
+|---|---|---|
+| `filter_log_20261203_193626.csv` | Lifted at 20.2 s, put down at (0.23, 0.15), then 0.6 s later at (0.10, 0.30) and driven along the same lanes again | Camera 32 mm off after the hidden part (5.5 mm expected). While lifted (1.9 s, no camera pose) the wheels kept turning, so the estimate moved on about 4 cm. First reset 58.6 cm and 125 deg, second 19.5 cm (seen in the hand). Wheels 5-6 % short of the camera on straight parts. On the target: no camera pose for 1.6 s, then 4 false resets in 0.4 s while turning on the spot, heading jumping 130 to 154 deg (most likely the red target taken as the magenta dot) |
+| `filter_log_20261203_215634.csv` | Carried at 24.9 s to the bottom right and put down at (0.71, 0.05), seen by the camera in the hand | Camera 52 mm off after the hidden part (5.6 mm expected). 5 resets in 1 s while carried. Wheels 5-8 % short of the camera |
+| `filter_log_20261203_215818.csv` | Carried at 23.6 s down the middle and put down at (0.45, 0.25), turned by 64 deg, seen by the camera in the hand. **Used in the report (7.5)** | Camera 38 mm off after the hidden part (5.5 mm expected). 4 resets in 0.6 s, error 1 mm right after. At 14.3 s, while turning on the spot, the camera pose jumped 2.5 cm for 0.4 s; the filter barely moved. Normal driving: real error RMS 8.0 mm (x), 5.5 mm (y), 3.5 deg, expected about 4 mm and 1.6 deg. Wheels about 7 % short of the camera |
+
+In all three runs the real error is several times the expected one, and the
+wheels measure 5-8 % less distance than the camera: Q is too small (the
+filter is overconfident), and `THYMIO_TO_MS` from 17 Nov is about 5-8 % too
+low for these runs. Not fixed or tested.
