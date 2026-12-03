@@ -22,14 +22,14 @@ WHEEL_BASE = common.WHEEL_BASE
 KIDNAP_DIST = 0.10    # m: camera this far from the prediction -> robot was moved
 KIDNAP_ANGLE = 1.0    # rad (~57 deg): same for the heading
 
-#R = np.diag([1e-5, 1e-5, 1e-4]) #Old testing noise values, replaced with measured ones 
+#Q = np.diag([1e-5, 1e-5, 1e-4]) #Old testing motion noise values, replaced with measured ones 
 #currently: per step: ~3 mm, ~3 mm, ~0.01 rad std
 
 SPEED_NOISE = 5        # Thymio units: spread of the measured wheel speeds (data/calibration_results.csv)
 SCALE_ERROR = 0.03     # 3 %: spread of THYMIO_TO_MS between calibration runs
 
-Q = np.diag([1.6e-5, 1.6e-5, 6.9e-4])#Measured noise values: 4 mm, 4 mm, 1.5 deg
-#Q = np.diag([0.003**2, 0.003**2, 0.05**2])# Old simulated noise values, replaced with measured ones
+R = np.diag([1.6e-5, 1.6e-5, 6.9e-4])#Measured measurement noise values: 4 mm, 4 mm, 1.5 deg
+#R = np.diag([0.003**2, 0.003**2, 0.05**2])# Old simulated measurementnoise values, replaced with measured ones
 #Currently: std: 3 mm, 3 mm, 0.05 rad
 
 LOG = False   # True: write every call of update() to data/filter_log_<date_time>.csv
@@ -41,7 +41,7 @@ def wrap(angle):
     return (angle + np.pi) % (2 * np.pi) - np.pi
 
 def process_noise(theta, vl, vr, dt):
-    """Noise added by one prediction step (R), from the wheel-speed noise."""
+    """Noise added by one prediction step (Q), from the wheel-speed noise."""
     # 1. sigma_l², sigma_r²  (step 1, point 2 of the guide)
     sigma_l2=(SPEED_NOISE*THYMIO_TO_MS)**2+(SCALE_ERROR*vl)**2
     sigma_r2=(SPEED_NOISE*THYMIO_TO_MS)**2+(SCALE_ERROR*vr)**2
@@ -69,15 +69,15 @@ def predict(mu, Sigma, wheel_speeds, dt):
               [0, 1, np.cos(mu[2])*v*dt],
               [0, 0, 1]])
 
-    R=process_noise(mu[2],vl,vr,dt)
-    Sigma=G@Sigma@G.T+R
+    Q=process_noise(mu[2],vl,vr,dt)
+    Sigma=G@Sigma@G.T+Q
     mu=np.array([x_new,y_new,theta_new])
     
     return mu, Sigma
 
 def correct(mu, Sigma, z):
     H=np.eye(3)
-    K=Sigma@H.T@np.linalg.inv(H@Sigma@H.T+Q)
+    K=Sigma@H.T@np.linalg.inv(H@Sigma@H.T+R)
     innovation = np.array(z) - H @ mu
     innovation[2] = wrap(innovation[2])
     mu = mu + K @ innovation
@@ -91,7 +91,7 @@ def _write_log(event, cam_pose, wheel_speeds, dt, innov=None, s=None):
     event   "unknown" (never seen), "init", "predict" (camera hidden: wheels
             only), "correct" (camera used) or "kidnap" (jumped to the camera).
     innov   camera - prediction, before the correction (only for "correct").
-    s       its expected size: sqrt of the diagonal of Sigma + Q.
+    s       its expected size: sqrt of the diagonal of Sigma + R.
     """
     global _log, _log_start
     if _log is None:
@@ -133,7 +133,7 @@ def update(cam_pose, wheel_speeds, dt):
                 _write_log("unknown", None, wheel_speeds, dt)
             return None, None           # never seen the robot yet
         mu = np.array(cam_pose, dtype=float)
-        Sigma = Q.copy()                # start as uncertain as one camera measurement
+        Sigma = R.copy()                # start as uncertain as one camera measurement
         if LOG:
             _write_log("init", cam_pose, wheel_speeds, dt)
         return (float(mu[0]), float(mu[1]), float(mu[2])), Sigma
@@ -149,12 +149,12 @@ def update(cam_pose, wheel_speeds, dt):
         dtheta = abs(wrap(cam_pose[2] - mu[2]))
         if dist > KIDNAP_DIST or dtheta > KIDNAP_ANGLE:
             mu = np.array(cam_pose, dtype=float)     # jump to the camera
-            Sigma = Q.copy()
+            Sigma = R.copy()
             event = "kidnap"
         else:
             innov = np.array(cam_pose) - mu          # for the log only
             innov[2] = wrap(innov[2])
-            s = np.sqrt(np.diag(Sigma + Q))
+            s = np.sqrt(np.diag(Sigma + R))
             mu, Sigma = correct(mu, Sigma, cam_pose)
             event = "correct"
     if LOG:
@@ -202,7 +202,7 @@ if __name__ == "__main__":
 
     # 6. Angle wrap: estimate near +pi, camera says just past -pi
     mu = np.array([0.5, 0.5, 3.12])
-    Sigma = Q.copy()
+    Sigma = R.copy()
     pose, cov = update((0.5, 0.5, -3.13), (0, 0), dt)
     show("6. wrap across +-pi", pose, cov)          # expect theta ~ +-3.13, NOT ~0
 
@@ -217,6 +217,6 @@ if __name__ == "__main__":
     print("7. G theta column  numeric:", numeric, " analytic:", analytic)
 
     # 8. Kidnapping: camera suddenly 40 cm away -> jump there
-    mu = np.array([0.10, 0.10, 0.0]); Sigma = Q.copy()
+    mu = np.array([0.10, 0.10, 0.0]); Sigma = R.copy()
     pose, cov = update((0.50, 0.30, 1.57), (0, 0), dt)
     show("8. kidnapped", pose, cov)        # expect exactly (0.50, 0.30, 1.57)

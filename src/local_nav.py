@@ -15,7 +15,7 @@ Outputs:
     (0, 0)            Black border detected.
 
 Author: Laurent Duret
-Date: 17 November 2026
+Date: 30 November 2026
 """
 
 # =======================================================
@@ -23,18 +23,24 @@ Date: 17 November 2026
 # =======================================================
 
 FOLLOW_THRESHOLD = 3000
-
-# TODO: Calibrate this threshold on the actual parking surface. !!!
 PARKING_THRESHOLD = 4600
+GROUND_BLACK_THRESHOLD = 400
 
-FORWARD_SPEED = 80
-TURN_SPEED = 70
-TURN_REVERSE_SPEED = 30
+FORWARD_SPEED = 120
 
 CLEAR_LIMIT = 5
 
-GROUND_BLACK_THRESHOLD = 400  #full black = less than 200
 
+# Roue extérieure = celle qui avance, du côté opposé au virage
+# Roue intérieure = celle du côté vers lequel on tourne
+OUTER_FAR,  OUTER_NEAR  = 120, 80    # strength = 0 -> 1
+INNER_FAR,  INNER_NEAR  = 100, -80   # 120/100 ≈ tout droit ; 80/-80 = pivot
+
+# > 1 : reste plus longtemps proche du tout droit, puis tourne vite
+STRENGTH_EXPONENT = 0.9
+
+# Sensor value at which avoidance reaches maximum intensity
+MAX_OBSTACLE_VALUE = 5000
 
 # =======================================================
 # INTERNAL STATE
@@ -43,7 +49,6 @@ GROUND_BLACK_THRESHOLD = 400  #full black = less than 200
 _avoiding = False
 _clear_count = 0
 _direction = "right"
-
 
 # =======================================================
 # HELPER FUNCTIONS
@@ -56,16 +61,16 @@ def obstacle_detected(prox, threshold):
     return any(sensors), sensors
 
 
-def choose_direction(prox, threshold):
+SENSOR_OFFSET = 100  # To be calibrated
+
+
+def choose_direction(prox):
     """Choose the direction with the least detected obstacle."""
 
-    left_strength = sum(
-        max(0, value - threshold) for value in prox[0:2]
-    )
+    left_strength = sum(prox[:3])
+    right_strength = sum(prox[2:5])
 
-    right_strength = sum(
-        max(0, value - threshold) for value in prox[3:5]
-    )
+    right_strength -= SENSOR_OFFSET
 
     if left_strength > right_strength:
         return "right"
@@ -75,15 +80,31 @@ def choose_direction(prox, threshold):
         return "right"
 
 
-def motor_command(direction):
-    """Return motor speeds according to the desired direction."""
+def obstacle_strength(prox, threshold):
+    """
+    Estimate obstacle intensity from the strongest front sensor.
+    Returns a value between 0 and 1.
+    """
+
+    span = max(1, MAX_OBSTACLE_VALUE - threshold)
+    strength = (max(prox[:5]) - threshold) / span
+    return max(0.0, min(1.0, strength))
+
+
+def motor_command(direction, strength):
+    """
+    Adapt steering intensity according to obstacle proximity.
+    """
+
+    s = strength ** STRENGTH_EXPONENT
+
+    outer = int(OUTER_FAR + s * (OUTER_NEAR - OUTER_FAR))
+    inner = int(INNER_FAR + s * (INNER_NEAR - INNER_FAR))
 
     if direction == "right":
-        return FORWARD_SPEED, -TURN_REVERSE_SPEED
-
+        return outer, inner        # roue gauche extérieure
     elif direction == "left":
-        return -TURN_REVERSE_SPEED, FORWARD_SPEED
-
+        return inner, outer
     return FORWARD_SPEED, FORWARD_SPEED
 
 
@@ -120,15 +141,13 @@ def avoid(prox, ground, threshold):
     if not _avoiding and obstacle:
         _avoiding = True
         _clear_count = 0
-        _direction = choose_direction(prox, threshold)
+        _direction = choose_direction(prox)
 
     # 4. Update avoidance state
     if _avoiding:
 
         if obstacle:
             _clear_count = 0
-            _direction = choose_direction(prox, threshold)
-
         else:
             _clear_count += 1
 
@@ -139,8 +158,10 @@ def avoid(prox, ground, threshold):
             _clear_count = 0
             return None
 
-        # 5. Override motor commands
-        return motor_command(_direction)
+        # 5. Adapt motor commands to obstacle intensity
+        strength = obstacle_strength(prox, threshold)
+
+        return motor_command(_direction, strength)
 
     return None
 
@@ -155,17 +176,17 @@ def reset():
     _direction = "right"
 
 
+
 # =======================================================
 # TEST MODULE
 # =======================================================
 
-from tdmclient import ClientAsync
-
-
 if __name__ == "__main__":
 
-    # Select the threshold to test here.
-    TEST_THRESHOLD = PARKING_THRESHOLD
+    from tdmclient import ClientAsync
+
+    # Select the threshold to test here.    
+    TEST_THRESHOLD = FOLLOW_THRESHOLD
 
     with ClientAsync() as client:
 
@@ -187,22 +208,27 @@ if __name__ == "__main__":
                 reset()
 
                 try:
+                    
                     while True:
 
                         prox = list(node.v.prox.horizontal)
                         ground = list(node.v.prox.ground.delta)
 
-                        # Simulate global navigation commanding forward.
                         left, right = FORWARD_SPEED, FORWARD_SPEED
 
-                        # Local navigation override
                         override = avoid(prox, ground, TEST_THRESHOLD)
 
                         if override is not None:
                             left, right = override
                             state = "LOCAL NAV OVERRIDE"
+
+                            direction = _direction
+                            strength = obstacle_strength(prox, TEST_THRESHOLD)
+
                         else:
                             state = "GLOBAL NAV"
+                            direction = "-"
+                            strength = 0
 
                         node.v.motor.left.target = left
                         node.v.motor.right.target = right
@@ -210,12 +236,14 @@ if __name__ == "__main__":
 
                         print(
                             f"{state} | "
+                            f"Direction: {direction} | "
+                            f"Strength: {strength:.2f} | "
                             f"Prox: {prox[:5]} | "
-                            f"Motors: ({left}, {right}) | "
-                            f"Threshold: {TEST_THRESHOLD}"
+                            f"Motors: ({left}, {right})"
                         )
 
                         await client.sleep(0.1)
+
 
                 finally:
                     node.v.motor.left.target = 0
