@@ -178,7 +178,7 @@ METHODS = {
     "astar_turns":   (_cost_one,       _h_manhattan, True),
 }
 
-# Variant used by plan(). Chosen with the benchmark (155 test lots): always a
-# shortest path, fewer turns than plain A*, and half the cells explored by
-# breadth-first search.
+# Variant used by plan(). Chosen with tests/bench_global_nav.py (500 random
+# lots): always a shortest path, fewer turns on average than the three others,
+# and about 40 % fewer cells explored than breadth-first search.
 METHOD = "astar_turns"
