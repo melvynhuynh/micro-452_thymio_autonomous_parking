@@ -16,8 +16,7 @@ from src import common
 # With a fixed order, two equally short paths are always broken the same way.
 _MOVES = ((0, 1), (-1, 0), (0, -1), (1, 0))
 
-# Proposal for the team, see the README: let the robot start from a car cell,
-# for example after it steered away from an obstacle. Off until agreed.
+# at True, let the robot start from a car cell
 _ALLOW_START_ON_CAR = False
 
 
